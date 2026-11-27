@@ -6,6 +6,7 @@
   * 各平台模块的 QUIC 拦截规则排除 Apple Relay（`mask-api.icloud.com`）；Quantumult X 不支持复合规则语法，维持原样。
 
 ### 🛠️ Bug Fixes
+  * 修复 Rewrite 版模块（Surge、Shadowrocket、Loon、Stash、Egern）缺少 `api.v3.weather` 重写规则的问题：iOS / macOS 27.3 起天气 App 改用 `/api/v3/weather/`（WK3）获取天气数据，请求未转发到服务端点，空气质量、天气、下一小时降水与预警的修改全部失效。WK3 处理需服务端点部署 v4 及以上代码。(#106)
   * 修复彩云云量分数未换算为百分比即取整的问题。 @hhh2210
   * 修复和风天气 CO 浓度的重复换算问题：仅在明确标注 mg/m3 时换算为 µg/m3。 @hhhoratioxu
   * 修复空气质量指数边界比较的二进制浮点误判，为取整比较增加 EPSILON 容差。 @hhhoratioxu
