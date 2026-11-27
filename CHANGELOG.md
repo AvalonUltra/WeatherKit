@@ -26,6 +26,7 @@
   * none
 
 ### 🔄 Other Changes
+  * AvalonUltra fork：新增 Nextin 版 Surge 模块 `iRingo.WeatherKit.Nextin.sgmodule`（`template/nextin.handlebars`，`npm run build:args:nextin` 生成），参数与正式版一致，脚本从 AvalonUltra/WeatherKit 的 Release 下载；QUIC 规则改为 Nextin 能正确转换的 `AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP`（Nextin 会丢掉嵌套 OR/NOT，把上游规则误转为拦截 `mask-api.icloud.com`）。
   * WeatherKit 处理器按协议版本拆分为 `WeatherKit2`/`WeatherKit3`，UUID 字节与字符串转换下沉共享模块，仅版本差异字段按 `version` 分流处理。
   * WK3 解码失败边界细化：已请求但解析失败的产品保留 Apple 原始包，物理缺失才允许补齐；带未知字段的产品整段不透明保留。
   * WK3 回归改用运行时合成 FlatBuffer 夹具（AQ 合成编码器源自 @patrickyanxxxxx），真机成对样本移至闭源协议仓。
