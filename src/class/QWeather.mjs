@@ -20,8 +20,10 @@ export default class QWeather {
                     .trim()
                     .toLowerCase()
             ] ?? (String(parameters.language ?? "").trim() ? parameters.language : this.#Config.Language[""]);
-        this.latitude = parameters.latitude;
-        this.longitude = parameters.longitude;
+        // 坐标来自 URL 路径解析的字符串；统一为数值，WK3 Codec 的 float 字段不接受字符串（WK2 写入时会隐式转换）。
+        // Coordinates arrive as strings parsed from the URL path; normalize them to numbers because WK3 float fields reject strings (WK2 converted them implicitly).
+        this.latitude = parameters.latitude == null ? parameters.latitude : Number(parameters.latitude);
+        this.longitude = parameters.longitude == null ? parameters.longitude : Number(parameters.longitude);
         this.country = parameters.country;
         this.weatherKitLanguage = String(parameters.weatherKitLanguage ?? parameters.language ?? "").trim() || "zh-CN";
     }
@@ -651,16 +653,16 @@ export default class QWeather {
                             temporarilyUnavailable: false,
                             sourceType: "STATION",
                         },
-                        cloudCover: Number.parseInt(body?.now?.cloud, 10),
-                        ...Weather.ConvertWeatherCodeField(body?.now?.text),
+                        ...Weather.ConvertOptionalNumberField("cloudCover", Number.parseInt(body?.now?.cloud, 10), this.version),
+                        ...Weather.ConvertWeatherCodeField(body?.now?.text, this.version),
                         humidity: Number.parseInt(body?.now?.humidity, 10),
                         perceivedPrecipitationIntensity: Number.parseFloat(body?.now?.precip),
                         pressure: Number.parseFloat(body?.now?.pressure),
                         temperature: Number.parseFloat(body?.now?.temp),
                         temperatureApparent: Number.parseFloat(body?.now?.feelsLike),
-                        temperatureDewPoint: Number.parseFloat(body?.now?.dew),
+                        ...Weather.ConvertOptionalNumberField("temperatureDewPoint", Number.parseFloat(body?.now?.dew), this.version),
                         visibility: Number.parseFloat(body?.now?.vis) * 1000,
-                        windDirection: Number.parseInt(body?.now?.wind360, 10),
+                        ...Weather.ConvertWindDirectionField(Number.parseInt(body?.now?.wind360, 10), this.version),
                         windSpeed: Number.parseFloat(body?.now?.windSpeed),
                     };
                     break;
@@ -885,17 +887,17 @@ export default class QWeather {
                         },
                         hours: body?.hourly?.map(hourly => {
                             return {
-                                cloudCover: Number.parseInt(hourly?.cloud, 10),
+                                ...Weather.ConvertOptionalNumberField("cloudCover", Number.parseInt(hourly?.cloud, 10), this.version),
                                 // cloudCoverHighAltPct: 0, // Not given
                                 // cloudCoverLowAltPct: 0, // Not given
                                 // cloudCoverMidAltPct: 0, // Not given
-                                ...Weather.ConvertWeatherCodeField(hourly?.text),
+                                ...Weather.ConvertWeatherCodeField(hourly?.text, this.version),
                                 // daylight: false, // Not given
                                 forecastStart: (new Date(hourly?.fxTime).getTime() / 1000) | 0,
                                 humidity: Number.parseInt(hourly?.humidity, 10),
                                 // perceivedPrecipitationIntensity: "", // Not given
-                                precipitationAmount: Number.parseFloat(hourly?.precip),
-                                precipitationChance: Number.parseInt(hourly?.pop, 10),
+                                ...Weather.ConvertPrecipitationAmountField(Number.parseFloat(hourly?.precip), this.version),
+                                ...Weather.ConvertOptionalNumberField("precipitationChance", Number.parseInt(hourly?.pop, 10), this.version),
                                 precipitationIntensity: Number.parseInt(hourly?.precip, 10),
                                 // precipitationType: "", // Not given
                                 pressure: Number.parseFloat(hourly?.pressure),
@@ -904,10 +906,10 @@ export default class QWeather {
                                 // snowfallIntensity: 0, // Not given
                                 temperature: Number.parseFloat(hourly?.temp),
                                 // temperatureApparent: 0, // Not given
-                                temperatureDewPoint: Number.parseFloat(hourly?.dew),
+                                ...Weather.ConvertOptionalNumberField("temperatureDewPoint", Number.parseFloat(hourly?.dew), this.version),
                                 // uvIndex: 0, // Not given
                                 // visibility: 0, // Not given
-                                windDirection: Number.parseInt(hourly?.wind360, 10),
+                                ...Weather.ConvertWindDirectionField(Number.parseInt(hourly?.wind360, 10), this.version),
                                 // windGust: 0, // Not given
                                 windSpeed: Number.parseFloat(hourly?.windSpeed),
                             };
@@ -976,8 +978,8 @@ export default class QWeather {
                                 // humidityMin: daily?.humidity, // Not Accurate
                                 maxUvIndex: Number.parseInt(daily?.uvIndex, 10),
                                 moonPhase: Weather.ConvertMoonPhase(daily?.moonPhase),
-                                moonrise: this.#ConvertTimeStamp(daily?.fxDate, daily?.moonrise),
-                                moonset: this.#ConvertTimeStamp(daily?.fxDate, daily?.moonset),
+                                ...this.#TimeStampField("moonrise", daily?.fxDate, daily?.moonrise),
+                                ...this.#TimeStampField("moonset", daily?.fxDate, daily?.moonset),
                                 // QWeather does not provide WeatherKit's paired by-type totals.
                                 // Keep Apple's scalar/by-type amount pair atomic during the merge.
                                 // precipitationAmountByType: [], // Not given
@@ -986,11 +988,11 @@ export default class QWeather {
                                 // snowfallAmount: 0, // Not given
                                 // solarMidnight: 0, // Not given
                                 // solarNoon: 0, // Not given
-                                sunrise: this.#ConvertTimeStamp(daily?.fxDate, daily?.sunrise),
+                                ...this.#TimeStampField("sunrise", daily?.fxDate, daily?.sunrise),
                                 // sunriseAstronomical: 0, // Not given
                                 // sunriseCivil: 0, // Not given
                                 // sunriseNautical: 0, // Not given
-                                sunset: this.#ConvertTimeStamp(daily?.fxDate, daily?.sunset),
+                                ...this.#TimeStampField("sunset", daily?.fxDate, daily?.sunset),
                                 // sunsetAstronomical: 0, // Not given
                                 // sunsetCivil: 0, // Not given
                                 // sunsetNautical: 0, // Not given
@@ -1010,7 +1012,7 @@ export default class QWeather {
                                     // cloudCoverHighAltPct: 0, // Not given
                                     // cloudCoverLowAltPct: 0, // Not given
                                     // cloudCoverMidAltPct: 0, // Not given
-                                    ...Weather.ConvertWeatherCodeField(daily?.textDay),
+                                    ...Weather.ConvertWeatherCodeField(daily?.textDay, this.version),
                                     // humidity 用一整天的数据代替
                                     // humidityMax: daily?.humidity, // Not Accurate
                                     // humidityMin: daily?.humidity, // Not Accurate
@@ -1024,7 +1026,7 @@ export default class QWeather {
                                     // visibility 用一整天的数据代替
                                     // visibilityMax: 0, // Not given
                                     // visibilityMin: 0, // Not given
-                                    windDirection: Number.parseInt(daily?.wind360Day, 10),
+                                    ...Weather.ConvertWindDirectionField(Number.parseInt(daily?.wind360Day, 10), this.version),
                                     // windGustSpeedMax: 0, // Not given
                                     windSpeed: Number.parseFloat(daily?.windSpeedDay),
                                     // windSpeedMax: 0, // Not given
@@ -1036,7 +1038,7 @@ export default class QWeather {
                                     // cloudCoverHighAltPct: 0, // Not given
                                     // cloudCoverLowAltPct: 0, // Not given
                                     // cloudCoverMidAltPct: 0, // Not given
-                                    ...Weather.ConvertWeatherCodeField(daily?.textNight),
+                                    ...Weather.ConvertWeatherCodeField(daily?.textNight, this.version),
                                     // humidity 用一整天的数据代替
                                     // humidityMax: daily?.humidity, // Not Accurate
                                     // humidityMin: daily?.humidity, // Not Accurate
@@ -1050,7 +1052,7 @@ export default class QWeather {
                                     // visibility 用一整天的数据代替
                                     // visibilityMax: 0, // Not given
                                     // visibilityMin: 0, // Not given
-                                    windDirection: Number.parseInt(daily?.wind360Night, 10),
+                                    ...Weather.ConvertWindDirectionField(Number.parseInt(daily?.wind360Night, 10), this.version),
                                     // windGustSpeedMax: 0, // Not given
                                     windSpeed: Number.parseFloat(daily?.windSpeedNight),
                                     // windSpeedMax: 0, // Not given
@@ -1445,6 +1447,28 @@ export default class QWeather {
     #ConvertTimeStamp(fxDate, time) {
         const dateTime = `${fxDate}T${time}:00+08:00`;
         return (new Date(dateTime).getTime() / 1000) | 0;
+    }
+
+    /**
+     * 生成日出、日落、月出、月落时间字段；和风在无月出/月落的日子或高纬度地区会留空，此时 #ConvertTimeStamp 得到 0。
+     * v2 维持原样（0 是 WK2 的默认值，等同缺省）；v3 这些字段为可选 uint，0 会被编码为 1970-01-01，因此不写入并保留 Apple 原值。
+     * Build a sunrise/sunset/moonrise/moonset field; QWeather leaves these empty on days without a moonrise/moonset or at high latitudes,
+     * where #ConvertTimeStamp yields 0. v2 keeps it (0 is WK2's default, i.e. absent); in v3 these are optional uints and 0 would encode
+     * 1970-01-01, so the field is left out and Apple's value is kept.
+     * @param {string} name - 字段名 / Field name.
+     * @param {string} fxDate - 预报日期 / Forecast date.
+     * @param {string} time - HH:mm 时间 / HH:mm time.
+     * @returns {Record<string, number>} 字段片段 / Field fragment.
+     */
+    #TimeStampField(name, fxDate, time) {
+        const timeStamp = this.#ConvertTimeStamp(fxDate, time);
+        switch (this.version) {
+            case "v3":
+                return timeStamp === 0 ? {} : { [name]: timeStamp };
+            case "v2":
+            default:
+                return { [name]: timeStamp };
+        }
     }
 
     #DateISOString(value) {

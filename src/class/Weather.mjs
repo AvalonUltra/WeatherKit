@@ -173,10 +173,82 @@ export default class Weather {
         }
     }
 
-    static ConvertWeatherCodeField(skycon) {
+    /**
+     * 生成 conditionCode 字段；形态按目标协议版本分流：v2 标量枚举名，v3 枚举向量（与 Apple 原始数据一致的单元素数组）。
+     * Build the conditionCode field; the shape switches by target protocol version: a scalar enum name for v2, an enum vector (a one-element array, as Apple sends it) for v3.
+     * @param {string} skycon - 供应商天气状况 / Provider weather condition.
+     * @param {"v2"|"v3"} [version="v2"] - 目标协议版本 / Target protocol version.
+     * @returns {{conditionCode?: string | string[]}} 未知状况返回空对象 / An empty object for unknown conditions.
+     */
+    static ConvertWeatherCodeField(skycon, version = "v2") {
         const conditionCode = Weather.ConvertWeatherCode(skycon);
         // 未知 provider 值必须省略；写入 null 会覆盖 Apple 原值并被 FlatBuffer 编成 CLEAR。
-        return conditionCode == null ? {} : { conditionCode };
+        if (conditionCode == null) return {};
+        switch (version) {
+            case "v3":
+                return { conditionCode: [conditionCode] };
+            case "v2":
+            default:
+                return { conditionCode };
+        }
+    }
+
+    // 以下 *Field 助手返回可展开的字段片段：v3 下缺值时返回空对象、不写入键，合并（对象展开 / Object.assign）时保留 Apple 原值；
+    // 写入 undefined 会覆盖 Apple 原值并被编码为 schema 默认值 0。v2 始终写入原值，保持 WK2 输出不变。
+    // The *Field helpers below return spreadable field fragments: in v3 a missing value yields an empty object and no key, so the merge
+    // (object spread / Object.assign) keeps Apple's value, whereas writing undefined would erase it and encode the schema default 0.
+    // v2 always writes the raw value so the WK2 output stays unchanged.
+
+    /**
+     * 生成降水量（毫米）字段；形态按目标协议版本分流：v2 标量，v3 PrecipitationRange（单值时期望、最小、最大相同，与 Apple 原始数据一致）。
+     * Build the precipitationAmount field (mm); the shape switches by target protocol version: a scalar for v2, a PrecipitationRange for v3 (expected, minimum and maximum are equal for a single value, as Apple sends it).
+     * @param {number} amount - 降水量 / Precipitation amount.
+     * @param {"v2"|"v3"} [version="v2"] - 目标协议版本 / Target protocol version.
+     * @returns {{precipitationAmount?: number | {expected: number, minimum: number, maximum: number}}} v3 下非有限值返回空对象 / An empty object for non-finite values in v3.
+     */
+    static ConvertPrecipitationAmountField(amount, version = "v2") {
+        switch (version) {
+            case "v3":
+                return Number.isFinite(amount) ? { precipitationAmount: { expected: amount, minimum: amount, maximum: amount } } : {};
+            case "v2":
+            default:
+                return { precipitationAmount: amount };
+        }
+    }
+
+    /**
+     * 生成风向（度）字段；形态按目标协议版本分流：v2 原样，v3 为 ushort 整数（四舍五入）。
+     * Build the windDirection field (degrees); the shape switches by target protocol version: unchanged for v2, a rounded ushort integer for v3.
+     * @param {number} direction - 风向 / Wind direction.
+     * @param {"v2"|"v3"} [version="v2"] - 目标协议版本 / Target protocol version.
+     * @returns {{windDirection?: number}} v3 下非有限值返回空对象 / An empty object for non-finite values in v3.
+     */
+    static ConvertWindDirectionField(direction, version = "v2") {
+        switch (version) {
+            case "v3":
+                return Number.isFinite(direction) ? { windDirection: Math.round(direction) } : {};
+            case "v2":
+            default:
+                return { windDirection: direction };
+        }
+    }
+
+    /**
+     * 生成供应商可能留空的数值字段；形态按目标协议版本分流：v2 原样（NaN 由 FlatBuffer 写入），v3 缺值时不写入（WK3 Codec 拒绝 NaN，会让整个产品回退）。
+     * Build a numeric field the provider may leave empty; the shape switches by target protocol version: unchanged for v2 (NaN is written by FlatBuffers), left out for v3 when missing (the WK3 codec rejects NaN, which would drop the whole product).
+     * @param {string} name - 字段名 / Field name.
+     * @param {number} value - 数值 / Value.
+     * @param {"v2"|"v3"} [version="v2"] - 目标协议版本 / Target protocol version.
+     * @returns {Record<string, number>} v3 下非有限值返回空对象 / An empty object for non-finite values in v3.
+     */
+    static ConvertOptionalNumberField(name, value, version = "v2") {
+        switch (version) {
+            case "v3":
+                return Number.isFinite(value) ? { [name]: value } : {};
+            case "v2":
+            default:
+                return { [name]: value };
+        }
     }
 
     static ConvertMoonPhase(moonPhase) {
