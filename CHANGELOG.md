@@ -6,6 +6,7 @@
   * 各平台模块的 QUIC 拦截规则排除 Apple Relay（`mask-api.icloud.com`）；Quantumult X 不支持复合规则语法，维持原样。
 
 ### 🛠️ Bug Fixes
+  * 修复 Rewrite 版模块（Surge、Shadowrocket、Loon、Stash、Egern）缺少 `api.v3.weather` 重写规则的问题：iOS / macOS 27.3 起天气 App 改用 `/api/v3/weather/`（WK3）获取天气数据，请求未转发到服务端点，空气质量、天气、下一小时降水与预警的修改全部失效。WK3 处理需服务端点部署 v4 及以上代码。(#106)
   * 修复 WK3（v3 接口）当前、逐日与逐小时天气替换不生效的问题：WK3 Codec 拒收 WK2 形状，三类天气一律回退为 Apple 原始数据。彩云与和风的产出端改为按 `this.version` 生成 WK3 原生形状（`conditionCode` 枚举向量、整数风向、逐小时降水量 `PrecipitationRange`）；和风可能留空的云量、降水概率、露点与月出月落时间在 v3 下不写入，保留 Apple 原值。
   * 修复和风注入的 WK3 产品（含补齐的分钟降水）因 metadata 坐标为字符串被 WK3 Codec 拒收的问题：供应商构造函数将坐标归一化为数值。v3 JSON 中和风 metadata 坐标随之由字符串改为数值（与 Apple 原生 JSON 一致）；WK2 数值字段不变，以坐标拼接的链接与请求参数按数值格式书写（如 `22.540` 写作 `22.54`）。
   * 修复和风实况 `metadata.reportedTime` 读取不存在的 `now.pubTime` 而恒为 0 的问题，改读 `now.obsTime`；WK3 中该字段为可选值，0 会覆盖 Apple 的时间。
