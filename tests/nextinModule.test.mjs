@@ -36,3 +36,17 @@ test("Nextin module config builds the Surge-format module from the Nextin templa
     for (const path of ["./dist/iRingo.WeatherKit.Nextin.plugin", "./dist/iRingo.WeatherKit.Nextin.boxjs.json"]) assert.ok(config.includes(path), path);
     assert.match(packageJson, /"build:args:nextin": "arguments-builder build -c arguments-builder\.nextin\.config\.ts"/);
 });
+
+test("Nextin Quantumult X template only differs from the Quantumult X template where intended", async () => {
+    const [quantumultX, nextin, config] = await Promise.all([read("template/quantumultx.handlebars"), read("template/nextin.quantumultx.handlebars"), read("arguments-builder.nextin.config.ts")]);
+    const comparable = text =>
+        text
+            .split("\n")
+            .filter(line => !line.startsWith("#!name") && !line.startsWith("#!desc"))
+            .join("\n");
+    assert.equal(comparable(nextin).replaceAll(forkBase, upstreamBase), comparable(quantumultX));
+    assert.ok(!nextin.includes(upstreamBase));
+    assert.equal(nextin.split(forkBase).length - 1, 6);
+    assert.match(nextin, /^#!name = .* \(Nextin\)$/m);
+    assert.match(config, /path: "\.\/dist\/iRingo\.WeatherKit\.Nextin\.snippet", template: "\.\/template\/nextin\.quantumultx\.handlebars"/);
+});

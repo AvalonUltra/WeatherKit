@@ -12,6 +12,9 @@ export default defineConfig({
         // 生成器总会输出 Loon 插件与 BoxJs 设置；放进 dist，避免在仓库根目录留下文件。
         // The builder always emits a Loon plugin and BoxJs settings; keep them in dist instead of the repository root.
         loon: { path: "./dist/iRingo.WeatherKit.Nextin.plugin" },
+        // Quantumult X 格式：Nextin 为这类规则模拟 $task，脚本走 QX 分支，以 ArrayBuffer 写回 bodyBytes。
+        // Quantumult X format: Nextin emulates $task for these rules, so scripts take the QX branch and return bodyBytes as an ArrayBuffer.
+        customItems: [{ path: "./dist/iRingo.WeatherKit.Nextin.snippet", template: "./template/nextin.quantumultx.handlebars" }],
         boxjsSettings: { path: "./dist/iRingo.WeatherKit.Nextin.boxjs.json", scope: "@iRingo.WeatherKit.Settings" },
     },
     args: [...dataSets, ...weather, ...weatherAlerts, ...nextHour, ...airQuality, ...calculate, ...api, ...storage, ...logLevel],
