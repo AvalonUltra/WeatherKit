@@ -439,6 +439,41 @@ for (const [entry, run] of entries) {
     });
 }
 
+/**
+ * 仿照 Nextin：$response 上的 bodyBytes 是惰性属性，读取后固化为原始字节；$done 时优先采用 bodyBytes。
+ * Shaped like Nextin: $response.bodyBytes is a lazy property that freezes to the original bytes once read, and $done prefers bodyBytes.
+ */
+function lazyBodyBytesResponse(source) {
+    const response = { status: 200, headers: { "Content-Type": "application/vnd.apple.flatbuffer;messageType=WK3.Weather" }, body: source };
+    Object.defineProperty(response, "bodyBytes", {
+        configurable: true,
+        enumerable: true,
+        get() {
+            const value = source.slice();
+            Object.defineProperty(this, "bodyBytes", { configurable: true, enumerable: true, writable: true, value });
+            return value;
+        },
+        set(value) {
+            Object.defineProperty(this, "bodyBytes", { configurable: true, enumerable: true, writable: true, value });
+        },
+    });
+    return response;
+}
+
+for (const [entry, run] of entries) {
+    test(`${entry} keeps a client-supplied bodyBytes in sync with the rewritten WK3 body`, async () => {
+        useProvider("ColorfulClouds");
+        const request = wk3Request("ColorfulClouds");
+        globalThis.$request = request;
+        const source = appleFlatBuffer(providerCases[0].dayStarts);
+        const output = await run(request, lazyBodyBytesResponse(source));
+        const preferred = output.bodyBytes ?? output.body;
+        assert.notDeepEqual(new Uint8Array(preferred), source);
+        assert.deepEqual(new Uint8Array(output.bodyBytes), new Uint8Array(output.body));
+        assert.equal(decodeWK3(preferred).currentWeather.metadata.providerName, "彩云天气");
+    });
+}
+
 beforeEach(() => {
     globalThis.$argument = { LogLevel: "OFF", Storage: "Argument" };
 });

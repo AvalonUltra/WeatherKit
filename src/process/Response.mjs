@@ -382,8 +382,10 @@ export async function Response($request, $response) {
                 case "application/octet-stream":
                     break;
             }
-            // 写入二进制数据
+            // 写入二进制数据；客户端提供了 bodyBytes 时同步写回：Nextin 等客户端在 $done 时优先采用 bodyBytes，只写 body 会让修改被原始字节覆盖。
+            // Write the binary body; when the client supplied bodyBytes keep it in sync: clients such as Nextin prefer bodyBytes on $done, so writing only body would let the original bytes override the change.
             $response.body = rawBody;
+            if ($response.bodyBytes) $response.bodyBytes = rawBody;
             break;
         }
     }
