@@ -216,6 +216,13 @@ test("QWeather fields documented as possibly empty are left out for v3 and uncha
     assert.ok(v2.forecastDaily.days.every(day => day.moonrise === 0 && day.moonset === 0));
 });
 
+test("QWeather current weather reports the observation time", async () => {
+    for (const version of ["v2", "v3"]) {
+        const { currentWeather } = await produce(QWeather, version);
+        assert.equal(currentWeather.metadata.reportedTime, timestamp(qWeatherNow.now.obsTime), version);
+    }
+});
+
 for (const Provider of [ColorfulClouds, QWeather]) {
     test(`${Provider.name} v3 weather products are WK3-native and survive a WK3 codec round trip`, async () => {
         const products = await produce(Provider, "v3");

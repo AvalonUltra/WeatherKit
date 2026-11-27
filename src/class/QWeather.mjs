@@ -649,7 +649,9 @@ export default class QWeather {
                             providerLogo: providerNameToLogo("和风天气", this.version),
                             providerName: "和风天气",
                             readTime: timeStamp,
-                            reportedTime: (new Date(body?.now?.pubTime).getTime() / 1000) | 0,
+                            // 实况接口提供 now.obsTime（观测时间）与 updateTime，没有 now.pubTime（那是空气质量接口的字段）。
+                            // The weather-now API provides now.obsTime (observation time) and updateTime, not now.pubTime (an air-quality API field).
+                            reportedTime: (new Date(body?.now?.obsTime ?? body?.updateTime).getTime() / 1000) | 0,
                             temporarilyUnavailable: false,
                             sourceType: "STATION",
                         },
