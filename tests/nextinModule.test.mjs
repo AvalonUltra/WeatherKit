@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { packNextin } from "../build-nextin.mjs";
 
 // Fork 专用的 Nextin 模块模板须与 surge.handlebars 保持一致，只允许以下差异：模块名、描述后缀、QUIC 规则与脚本下载地址。
 // The fork-only Nextin template must match surge.handlebars except for the module name, description suffix, QUIC rule and script download base.
@@ -34,7 +36,7 @@ test("the native Nextin subscription delivers WK2 and WK3 bytes to the response 
         assert.equal(rule.type, "http-response");
         assert.equal(rule["requires-body"], "true");
         assert.equal(rule["binary-body-mode"], "true");
-        assert.match(rule["script-path"], /^https:\/\/cdn\.jsdelivr\.net\/gh\/AvalonUltra\/WeatherKit@cdn-[\w.-]+\/response\.bundle\.js$/);
+        assert.match(rule["script-path"], /^https:\/\/github\.com\/AvalonUltra\/WeatherKit\/releases\/download\/v[\w.-]+\/response\.nextin\.js$/);
     }
     assert.equal(matching(base + "v1/availability/30/120")[0].type, "http-response");
     assert.equal(matching(base + "v1/airQualityScale/zh-Hans/EU.EAQI")[0].type, "http-request");
@@ -43,6 +45,24 @@ test("the native Nextin subscription delivers WK2 and WK3 bytes to the response 
     }
     assert.deepEqual(matching(base + "v1/weatherAlerts?ids=native-identifier"), []);
     assert.deepEqual(matching("https://example.com/api/v3/weather/zh-Hans/30/120"), []);
+});
+
+test("the compact Nextin bundle completes with reassigned script variables and binary output", async () => {
+    const request = { url: "https://weatherkit.apple.com/api/v3/weather/en-US/30/120" };
+    const response = { headers: { "Content-Type": "application/vnd.apple.flatbuffer" }, bodyBytes: new Uint8Array([1]) };
+    const context = Object.create(null);
+    Object.defineProperties(context, { $request: { value: request }, $response: { value: response } });
+    const completion = new Promise(resolve => { context.$done = resolve; });
+    const source = `Promise.resolve().then(() => {
+        $response = { headers: $response.headers, bodyBytes: new Uint8Array([2, 3]) };
+        $done($response);
+    })`;
+    runInNewContext(await packNextin(source), context);
+    const result = await completion;
+    assert.equal(result.headers["X-iRingo-WeatherKit"], "WK3");
+    assert.equal(result.headers["Content-Type"], response.headers["Content-Type"]);
+    assert.deepEqual([...result.bodyBytes], [2, 3]);
+    assert.deepEqual([...response.bodyBytes], [1]);
 });
 
 test("Nextin template only differs from the Surge template where intended", async () => {

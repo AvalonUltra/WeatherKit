@@ -1,5 +1,5 @@
 #!name = iRingo WeatherKit · Nextin WK3
-#!desc = 在 Nextin 本机处理 WK2/WK3 天气响应。默认将中国国标空气质量换算为欧洲空气质量指数（EU.EAQI）。
+#!desc = 在 Nextin 本机处理 WK2/WK3 天气响应。默认将中国国标空气质量换算为欧洲空气质量指数（EU.EAQI）。导入后请停用旧天气模块并重连 Nextin。
 #!homepage = https://github.com/AvalonUltra/WeatherKit
 
 [MITM]
@@ -14,7 +14,7 @@ AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP
 
 [Script]
 # Nextin 直接使用脚本内置参数。按域名和路径匹配，WK2 与 WK3 均需原始响应字节。
-Availability = type=http-response, pattern=^https://weatherkit\.apple\.com/api/v1/availability/, requires-body=true, script-path=https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-4.0.0-beta4-nextin.5/response.bundle.js
-AirQualityScale = type=http-request, pattern=^https://weatherkit\.apple\.com/api/v1/airQualityScale/, script-path=https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-4.0.0-beta4-nextin.5/request.bundle.js
-WeatherAlerts = type=http-request, pattern=^https://weatherkit\.apple\.com/api/v1/weatherAlerts\?(?:[^#]*&)?ids=(?:[^&#]*-[0-9]{9}|-?[0-9]+(?:\.[0-9]+)?(?:\x2C|%2[Cc])-?[0-9]+(?:\.[0-9]+)?)(?:&|$), script-path=https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-4.0.0-beta4-nextin.5/request.bundle.js
-Weather = type=http-response, pattern=^https://weatherkit\.apple\.com/api/v[23]/weather/, requires-body=true, binary-body-mode=true, max-size=4194304, timeout=20, script-path=https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-4.0.0-beta4-nextin.5/response.bundle.js
+Availability = type=http-response, pattern=^https://weatherkit\.apple\.com/api/v1/availability/, requires-body=true, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.6/response.nextin.js
+AirQualityScale = type=http-request, pattern=^https://weatherkit\.apple\.com/api/v1/airQualityScale/, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.6/request.nextin.js
+WeatherAlerts = type=http-request, pattern=^https://weatherkit\.apple\.com/api/v1/weatherAlerts\?(?:[^#]*&)?ids=(?:[^&#]*-[0-9]{9}|-?[0-9]+(?:\.[0-9]+)?(?:\x2C|%2[Cc])-?[0-9]+(?:\.[0-9]+)?)(?:&|$), script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.6/request.nextin.js
+Weather = type=http-response, pattern=^https://weatherkit\.apple\.com/api/v[23]/weather/, requires-body=true, binary-body-mode=true, max-size=4194304, timeout=20, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.6/response.nextin.js
