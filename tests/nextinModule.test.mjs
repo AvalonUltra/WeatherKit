@@ -10,6 +10,41 @@ const forkBase = "https://github.com/AvalonUltra/WeatherKit/releases/download/";
 const upstreamQuic = "AND,((OR,((IP-ASN,714,no-resolve),(IP-ASN,6185,no-resolve))),(PROTOCOL,QUIC),(NOT,((DOMAIN,mask-api.icloud.com,extended-matching)))),REJECT-DROP";
 const nextinQuic = "AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP";
 
+test("the native Nextin subscription delivers WK2 and WK3 bytes to the response script", async () => {
+    const module = await read("modules/iRingo.WeatherKit.Nextin.srmodule");
+    const config = await read("arguments-builder.nextin.config.ts");
+    assert.match(config, /template: "\.\/modules\/iRingo\.WeatherKit\.Nextin\.srmodule"/);
+    assert.match(module, /^hostname = weatherkit\.apple\.com$/m);
+    assert.ok(module.split("\n").includes(nextinQuic));
+    assert.doesNotMatch(module, /\{\{\{|engine=webview|, argument=/);
+
+    const scripts = module.split("[Script]")[1].trim().split("\n").filter(line => !line.startsWith("#")).map(line => {
+        const options = line.slice(line.indexOf(" = ") + 3).split(", ");
+        return Object.fromEntries(options.map(option => {
+            const index = option.indexOf("=");
+            return [option.slice(0, index), option.slice(index + 1)];
+        }));
+    });
+    const matching = url => scripts.filter(script => new RegExp(script.pattern).test(url));
+    const base = "https://weatherkit.apple.com/api/";
+    for (const version of ["v2", "v3"]) {
+        const matches = matching(base + version + "/weather/zh-Hans/30/120?country=CN&dataSets=airQuality%2CcurrentWeather");
+        assert.equal(matches.length, 1);
+        const [rule] = matches;
+        assert.equal(rule.type, "http-response");
+        assert.equal(rule["requires-body"], "true");
+        assert.equal(rule["binary-body-mode"], "true");
+        assert.match(rule["script-path"], /^https:\/\/cdn\.jsdelivr\.net\/gh\/AvalonUltra\/WeatherKit@cdn-[\w.-]+\/response\.bundle\.js$/);
+    }
+    assert.equal(matching(base + "v1/availability/30/120")[0].type, "http-response");
+    assert.equal(matching(base + "v1/airQualityScale/zh-Hans/EU.EAQI")[0].type, "http-request");
+    for (const query of ["ids=30,120", "lang=zh&ids=30%2C120", "lang=zh&ids=warning-123456789"]) {
+        assert.equal(matching(base + "v1/weatherAlerts?" + query)[0].type, "http-request");
+    }
+    assert.deepEqual(matching(base + "v1/weatherAlerts?ids=native-identifier"), []);
+    assert.deepEqual(matching("https://example.com/api/v3/weather/zh-Hans/30/120"), []);
+});
+
 test("Nextin template only differs from the Surge template where intended", async () => {
     const [surge, nextin] = await Promise.all([read("template/surge.handlebars"), read("template/nextin.handlebars")]);
     const comparable = text =>
