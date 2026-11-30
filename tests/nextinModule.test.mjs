@@ -44,9 +44,15 @@ test("Nextin Quantumult X template only differs from the Quantumult X template w
             .split("\n")
             .filter(line => !line.startsWith("#!name") && !line.startsWith("#!desc"))
             .join("\n");
-    assert.equal(comparable(nextin).replaceAll(forkBase, upstreamBase), comparable(quantumultX));
+    const cdnBase = "https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-{{@package 'version'}}/";
+    const comparableQX = text =>
+        comparable(text)
+            .split("\n")
+            .filter(line => !line.startsWith("# 脚本从 jsDelivr"))
+            .join("\n");
+    assert.equal(comparableQX(nextin).replaceAll(cdnBase, `${upstreamBase}v{{@package 'version'}}/`), comparableQX(quantumultX));
     assert.ok(!nextin.includes(upstreamBase));
-    assert.equal(nextin.split(forkBase).length - 1, 6);
+    assert.equal(nextin.split(cdnBase).length - 1, 6);
     assert.match(nextin, /^#!name = .* \(Nextin\)$/m);
     assert.match(config, /path: "\.\/dist\/iRingo\.WeatherKit\.Nextin\.snippet", template: "\.\/template\/nextin\.quantumultx\.handlebars"/);
 });

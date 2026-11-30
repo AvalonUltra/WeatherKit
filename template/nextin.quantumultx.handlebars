@@ -14,17 +14,18 @@ host-suffix, tthr.apple.com, reject
 host, tether.edge.apple, reject
 
 #[rewrite_local]
+# 脚本从 jsDelivr 加载（cdn-<版本> tag 只含构建产物）：Nextin 的网络扩展直接从 GitHub Release 下载脚本，在大陆网络下常失败，脚本拿不到时整条规则直接放行。
 # 🌤 WeatherKit.api.v1.availability.response
-^https?:\/\/weatherkit\.apple\.com\/api\/v1\/availability\/ url script-response-body https://github.com/AvalonUltra/WeatherKit/releases/download/v{{@package 'version'}}/response.bundle.js
+^https?:\/\/weatherkit\.apple\.com\/api\/v1\/availability\/ url script-response-body https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-{{@package 'version'}}/response.bundle.js
 # 🌤 WeatherKit.api.v1.airQualityScale.request
-^https?:\/\/weatherkit\.apple\.com\/api\/v1\/airQualityScale\/ url script-request-header https://github.com/AvalonUltra/WeatherKit/releases/download/v{{@package 'version'}}/request.bundle.js
+^https?:\/\/weatherkit\.apple\.com\/api\/v1\/airQualityScale\/ url script-request-header https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-{{@package 'version'}}/request.bundle.js
 # 🌤 WeatherKit.api.v1.weatherAlerts.response
-^https?:\/\/weatherkit\.apple\.com\/api\/v1\/weatherAlerts\?[^#]*&ids=[^&#]*-[0-9]{9}(?:&|$) url script-echo-response https://github.com/AvalonUltra/WeatherKit/releases/download/v{{@package 'version'}}/request.bundle.js
-^https?:\/\/weatherkit\.apple\.com\/api\/v1\/weatherAlerts\?[^#]*&ids=-?[0-9]+(?:\.[0-9]+)?,-?[0-9]+(?:\.[0-9]+)?(?:&|$) url script-echo-response https://github.com/AvalonUltra/WeatherKit/releases/download/v{{@package 'version'}}/request.bundle.js
+^https?:\/\/weatherkit\.apple\.com\/api\/v1\/weatherAlerts\?[^#]*&ids=[^&#]*-[0-9]{9}(?:&|$) url script-echo-response https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-{{@package 'version'}}/request.bundle.js
+^https?:\/\/weatherkit\.apple\.com\/api\/v1\/weatherAlerts\?[^#]*&ids=-?[0-9]+(?:\.[0-9]+)?,-?[0-9]+(?:\.[0-9]+)?(?:&|$) url script-echo-response https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-{{@package 'version'}}/request.bundle.js
 # 🌤 WeatherKit.api.v2.weather.response
-^https?:\/\/weatherkit\.apple\.com\/api\/v2\/weather\/ url script-response-body https://github.com/AvalonUltra/WeatherKit/releases/download/v{{@package 'version'}}/response.bundle.js
+^https?:\/\/weatherkit\.apple\.com\/api\/v2\/weather\/ url script-response-body https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-{{@package 'version'}}/response.bundle.js
 # 🌤 WeatherKit.api.v3.weather.response
-^https?:\/\/weatherkit\.apple\.com\/api\/v3\/weather\/ url script-response-body https://github.com/AvalonUltra/WeatherKit/releases/download/v{{@package 'version'}}/response.bundle.js
+^https?:\/\/weatherkit\.apple\.com\/api\/v3\/weather\/ url script-response-body https://cdn.jsdelivr.net/gh/AvalonUltra/WeatherKit@cdn-{{@package 'version'}}/response.bundle.js
 
 #[mitm]
 hostname = weatherkit.apple.com

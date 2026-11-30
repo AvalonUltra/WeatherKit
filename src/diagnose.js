@@ -74,7 +74,7 @@ async function selfTest() {
     }
 }
 
-const escape = text => text.replace(/[&<>]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char]);
+const escapeHtml = text => text.replace(/[&<>]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char]);
 
 !(async () => {
     add("脚本已运行", new Date().toISOString());
@@ -95,7 +95,7 @@ const escape = text => text.replace(/[&<>]/g, char => ({ "&": "&amp;", "<": "&lt
     .catch(error => add("顶层异常", `${error?.name}: ${error?.message}`))
     .finally(() => {
         if (warnings.length) add("告警", warnings.join("\n"));
-        const rows = lines.map(([label, value]) => `<tr><th>${escape(label)}</th><td><pre>${escape(value)}</pre></td></tr>`).join("");
+        const rows = lines.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td><pre>${escapeHtml(value)}</pre></td></tr>`).join("");
         const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iRingo WeatherKit 诊断</title><style>body{font:14px -apple-system,sans-serif;margin:12px}th{text-align:left;vertical-align:top;padding:4px 8px 4px 0;white-space:nowrap}pre{margin:0;white-space:pre-wrap;word-break:break-all}td{padding:4px 0}</style><h3>iRingo WeatherKit 诊断</h3><table>${rows}</table>`;
         const response = { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }, body: html };
         switch ($app) {
