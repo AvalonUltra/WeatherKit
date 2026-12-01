@@ -9,6 +9,40 @@ const require = createRequire(import.meta.url);
 // The 256 KiB control ran on Nextin 1.4.2 (242). Larger downloads can silently pass through.
 const sizeBudget = 256 * 1024;
 
+// Nextin runs the whole Weather rule for at most 20 seconds. All optional
+// provider GETs share one deadline, even when a provider starts another lookup.
+// The original handler already preserves Apple's data on provider errors.
+function weatherEnvironment(host) {
+    const client = host.$httpClient;
+    if (typeof client?.get !== "function" || typeof setTimeout !== "function" || typeof clearTimeout !== "function") return host;
+    const deadline = Date.now() + 6000;
+    const timeoutError = "WeatherKit provider deadline exceeded";
+    function get(options, callback) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) return callback(timeoutError, null, null);
+        let settled = false;
+        function finish(...args) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            callback(...args);
+        }
+        const timer = setTimeout(() => finish(timeoutError, null, null), remaining);
+        try {
+            return client.get(options, finish);
+        } catch (error) {
+            clearTimeout(timer);
+            settled = true;
+            throw error;
+        }
+    }
+    const scopedClient = Object.create(client, { get: { value: get } });
+    // The shared settings library initializes globalThis.$argument and reads
+    // the same binding as $argument. Keep writes on the real script global.
+    const scope = Object.create(host, { $httpClient: { value: scopedClient } });
+    return new Proxy(scope, { set: (_, key, value) => Reflect.set(host, key, value) });
+}
+
 export async function packNextin(source) {
     const [decoder, license] = await Promise.all([
         readFile(require.resolve("lz-string/libs/lz-string.min.js"), "utf8"),
@@ -36,7 +70,9 @@ ${license.trim()}
     }
     const source = unpack()(${JSON.stringify(payload)});
     if (!source) return complete({});
-    eval(source);
+    const scope = $response && /^https:\\/\\/weatherkit\\.apple\\.com\\/api\\/v3\\/weather\\//.test($request.url)
+        ? (${weatherEnvironment.toString()})(globalThis) : globalThis;
+    (function (globalThis) { eval(source); })(scope);
 })($request, typeof $response === "undefined" ? undefined : $response, $done);
 `;
     if (Buffer.byteLength(script) > sizeBudget) throw new Error("Nextin script exceeds the tested 256 KiB budget");

@@ -65,6 +65,50 @@ test("the compact Nextin bundle completes with reassigned script variables and b
     assert.deepEqual([...response.bodyBytes], [1]);
 });
 
+test("WK3 keeps fast provider replies and completes stalled and late GETs only once", async () => {
+    let now = 1000;
+    const calls = [], timers = new Map(), replies = [];
+    const client = Object.freeze({ get(options, callback) {
+        assert.equal(this, client);
+        calls.push({ options, callback });
+    } });
+    const context = {
+        $request: { url: "https://weatherkit.apple.com/api/v3/weather/en-US/30/120" },
+        $response: { headers: {} }, $done() {},
+        Date: { now: () => now },
+        setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+        clearTimeout(fn) { timers.delete(fn); },
+        reply: (...args) => replies.push(args),
+    };
+    Object.defineProperty(context, "$httpClient", { value: client });
+    const source = [
+        "globalThis.$argument = { enabled: true };",
+        "if (!$argument.enabled) throw Error('Missing settings');",
+        "globalThis.$httpClient.get('fast', (err, value) => {",
+        "    reply('fast', err, value);",
+        "    globalThis.$httpClient.get('stalled', err => {",
+        "        reply('stalled', err);",
+        "        globalThis.$httpClient.get('afterDeadline', err => reply('afterDeadline', err));",
+        "    });",
+        "});",
+    ].join("\n");
+    runInNewContext(await packNextin(source), context);
+    assert.deepEqual([...timers.values()], [6000]);
+    now += 2400;
+    calls[0].callback(null, "provider value");
+    assert.deepEqual([...timers.values()], [3600]);
+    now += 3600;
+    [...timers.keys()][0]();
+    calls[1].callback(null, "late");
+    assert.deepEqual(calls.map(call => call.options), ["fast", "stalled"]);
+    assert.deepEqual(replies, [
+        ["fast", null, "provider value"], ["stalled", "WeatherKit provider deadline exceeded"],
+        ["afterDeadline", "WeatherKit provider deadline exceeded"],
+    ]);
+    assert.equal(timers.size, 0);
+    assert.equal(context.$httpClient, client);
+});
+
 test("Nextin template only differs from the Surge template where intended", async () => {
     const [surge, nextin] = await Promise.all([read("template/surge.handlebars"), read("template/nextin.handlebars")]);
     const comparable = text =>
