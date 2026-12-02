@@ -1,0 +1,13 @@
+#!name = iRingo WeatherKit · Nextin 实时空气质量
+#!desc = 将苹果天气 WK3 的中国国标读数换算为欧洲实时空气质量。仅使用原响应中的污染物数据。
+#!homepage = https://github.com/AvalonUltra/WeatherKit
+
+[MITM]
+hostname = weatherkit.apple.com
+
+[Rule]
+AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP
+
+[Script]
+AirQualityStatus = type=http-request, pattern=^https://weatherkit\.apple\.com/iringo/air-quality/status$, timeout=5, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.7/air-quality.nextin.js
+CurrentAirQuality = type=http-response, pattern=^https://weatherkit\.apple\.com/api/v3/weather/, requires-body=true, binary-body-mode=true, max-size=98304, timeout=8, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.7/air-quality.nextin.js

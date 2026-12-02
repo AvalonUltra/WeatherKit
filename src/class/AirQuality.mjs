@@ -172,6 +172,10 @@ export default class AirQuality {
         }
     }
 
+    static EuropeanIndex(pollutants, stpConversionFactors = AirQuality.Config.STP_ConversionFactors.US) {
+        return AirQuality.#PollutantsToAirQuality(pollutants, AirQuality.Config.Scales.EU_EAQI, { stpConversionFactors, allowOverRange: false });
+    }
+
     static Pollutants2AQI(airQuality, Settings, options = {}) {
         Console.info("☑️ Pollutants2AQI");
         const algorithm = options?.algorithm ?? Settings?.AirQuality?.Calculate?.Algorithm;
@@ -188,7 +192,7 @@ export default class AirQuality {
             case "EU_EAQI": {
                 // PollutantsToEAQI
                 Console.info("☑️ PollutantsToEAQI");
-                airQuality = AirQuality.#PollutantsToAirQuality(airQuality.pollutants, scale, { stpConversionFactors, allowOverRange: false });
+                airQuality = AirQuality.EuropeanIndex(airQuality.pollutants, stpConversionFactors);
                 Console.info("✅ PollutantsToEAQI");
                 break;
             }
