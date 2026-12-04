@@ -20,7 +20,7 @@ test("the release module requests binary weather data with the compact, versione
     assert.ok(pattern.test("https://weatherkit.apple.com/api/v3/weather/en/32.1/118.8"));
     assert.ok(!pattern.test("https://weatherkit.apple.com/api/v3/availability/32.1/118.8"));
     assert.match(line, /requires-body=true, binary-body-mode=true, max-size=98304/);
-    assert.match(line, /\/releases\/download\/v4\.0\.0-beta4-nextin\.7\/air-quality\.nextin\.js$/);
+    assert.match(line, /\/releases\/download\/v4\.0\.0-beta4-nextin\.8\/air-quality\.nextin\.js$/);
     assert.ok(Buffer.byteLength(script) < 16 * 1024, "keep the response handler small for Nextin");
 });
 
@@ -58,7 +58,7 @@ for (const fields of [15, 18]) {
         const result = execute({ status: 200, headers, bodyBytes: original });
         assert.deepEqual(original, before);
         assert.equal(result.body, result.bodyBytes);
-        assert.equal(result.headers["X-iRingo-WeatherKit"], "WK3-AQ.7");
+        assert.equal(result.headers["X-iRingo-WeatherKit"], "WK3-AQ.8");
         assert.equal(result.headers["Content-Length"], undefined);
         assert.equal(result.headers.ETag, undefined);
         const bb = new ByteBuffer(result.body), root = bb.readUint32(0);

@@ -154,21 +154,21 @@ function rewrite(response) {
         for (const [key, value] of Object.entries(response.headers || {})) {
             if (!/^(content-length|content-encoding|transfer-encoding|etag|last-modified|content-md5|content-digest|digest)$/i.test(key)) headers[key] = value;
         }
-        headers["X-iRingo-WeatherKit"] = "WK3-AQ.7";
+        headers["X-iRingo-WeatherKit"] = "WK3-AQ.8";
         // Nextin can expose both fields for the same response. Keep its binary
         // payload in sync with the body so it cannot reuse the original bytes.
         return { headers, body, bodyBytes: body };
     } catch { return {}; }
 }
 
-const lastChangeKey = "iRingo.WeatherKit.Nextin.AirQuality.7.lastChange";
+const lastChangeKey = "iRingo.WeatherKit.Nextin.AirQuality.8.lastChange";
 if (typeof $response === "undefined" || !$response) {
     let lastChange;
     try { lastChange = $persistentStore.read(lastChangeKey); } catch {}
     $done({ response: {
         status: 200,
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-        body: "Nextin 实时空气质量模块 .7 已加载。\n" + (lastChange ? "最近一次完成欧标换算的时间为 " + lastChange : "尚未记录到欧标换算。打开系统天气并选择一座中国城市后再刷新此页。"),
+        body: "Nextin 实时空气质量模块 .8 已加载。\n" + (lastChange ? "最近一次完成欧标换算的时间为 " + lastChange : "尚未记录到欧标换算。打开系统天气并选择一座中国城市后再刷新此页。"),
     } });
 } else {
     const result = rewrite($response);

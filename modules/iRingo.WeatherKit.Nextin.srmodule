@@ -6,6 +6,10 @@
 hostname = weatherkit.apple.com
 
 [Rule]
+# 系统天气会经 Apple Edge Tether 以 IP 直连的 QUIC 取 WeatherKit，绕过 MITM。拦下 Tether 后它会回落到可 MITM 的 TCP。
+# 只按域名匹配（Nextin 会嗅探 QUIC 的 SNI）；不写 IP 规则，因为 Nextin 会去掉 no-resolve，让每条域名连接都去解析一次。
+DOMAIN,tether.edge.apple,REJECT
+DOMAIN-SUFFIX,tthr.apple.com,REJECT
 AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP
 
 [URL Rewrite]

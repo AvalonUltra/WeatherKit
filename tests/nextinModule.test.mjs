@@ -11,6 +11,18 @@ const upstreamBase = "https://github.com/NSRingo/WeatherKit/releases/download/";
 const forkBase = "https://github.com/AvalonUltra/WeatherKit/releases/download/";
 const upstreamQuic = "AND,((OR,((IP-ASN,714,no-resolve),(IP-ASN,6185,no-resolve))),(PROTOCOL,QUIC),(NOT,((DOMAIN,mask-api.icloud.com,extended-matching)))),REJECT-DROP";
 const nextinQuic = "AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP";
+// 系统天气会经 Apple Edge Tether 以 IP 直连的 QUIC 取数据，Nextin 的 MITM 看不到，所以两个模块都要按域名拦下它。
+// 不能写 IP 规则：Nextin 会去掉 no-resolve，每条域名连接都会先解析一次。
+// Weather reaches WeatherKit through Apple Edge Tether over IP-literal QUIC that Nextin's MITM never sees, so both modules block it by domain.
+// IP rules are not an option: Nextin strips no-resolve, so every domain connection would be resolved first.
+const nextinRules = ["DOMAIN,tether.edge.apple,REJECT", "DOMAIN-SUFFIX,tthr.apple.com,REJECT", nextinQuic];
+
+test("both Nextin modules block Apple Edge Tether by domain before the WeatherKit QUIC rule", async () => {
+    for (const path of ["modules/iRingo.WeatherKit.Nextin.srmodule", "modules/iRingo.WeatherKit.Nextin.AirQuality.srmodule"]) {
+        const section = (await read(path)).split("\n[Rule]\n")[1].split("\n[")[0];
+        assert.deepEqual(section.split("\n").filter(line => line && !line.startsWith("#")), nextinRules, path);
+    }
+});
 
 test("the native Nextin subscription delivers WK2 and WK3 bytes to the response script", async () => {
     const module = await read("modules/iRingo.WeatherKit.Nextin.srmodule");

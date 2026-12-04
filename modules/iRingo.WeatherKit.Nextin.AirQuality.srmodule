@@ -1,13 +1,17 @@
 #!name = iRingo WeatherKit · Nextin 实时空气质量
-#!desc = 将苹果天气 WK3 的中国国标读数换算为欧洲实时空气质量。仅使用原响应中的污染物数据。
+#!desc = 将苹果天气 WK3 的中国国标读数换算为欧洲实时空气质量。仅使用原响应中的污染物数据。会拦截 Apple Edge Tether，让天气请求走可 MITM 的 TCP。
 #!homepage = https://github.com/AvalonUltra/WeatherKit
 
 [MITM]
 hostname = weatherkit.apple.com
 
 [Rule]
+# 系统天气会经 Apple Edge Tether 以 IP 直连的 QUIC 取 WeatherKit，绕过 MITM。拦下 Tether 后它会回落到可 MITM 的 TCP。
+# 只按域名匹配（Nextin 会嗅探 QUIC 的 SNI）；不写 IP 规则，因为 Nextin 会去掉 no-resolve，让每条域名连接都去解析一次。
+DOMAIN,tether.edge.apple,REJECT
+DOMAIN-SUFFIX,tthr.apple.com,REJECT
 AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP
 
 [Script]
-AirQualityStatus = type=http-request, pattern=^https://weatherkit\.apple\.com/iringo/air-quality/status$, timeout=5, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.7/air-quality.nextin.js
-CurrentAirQuality = type=http-response, pattern=^https://weatherkit\.apple\.com/api/v3/weather/, requires-body=true, binary-body-mode=true, max-size=98304, timeout=8, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.7/air-quality.nextin.js
+AirQualityStatus = type=http-request, pattern=^https://weatherkit\.apple\.com/iringo/air-quality/status$, timeout=5, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.8/air-quality.nextin.js
+CurrentAirQuality = type=http-response, pattern=^https://weatherkit\.apple\.com/api/v3/weather/, requires-body=true, binary-body-mode=true, max-size=98304, timeout=8, script-path=https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.8/air-quality.nextin.js
