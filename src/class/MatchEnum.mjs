@@ -13,11 +13,13 @@ import { WK2, WK3 } from "@nsringo/weatherkit";
  * 通知格式：json: {jsonValue} / proto: {protoEnumIndex}-{protoValue}
  */
 export default class MatchEnum {
-    constructor(proto, version) {
+    // Worker（src/Hono.js）里没有全局 $request，由调用方传入；代理 App 里不传时仍回退到全局。
+    // Workers (src/Hono.js) have no global $request, so callers pass it; proxy apps fall back to the global when omitted.
+    constructor(proto, version, request = globalThis.$request) {
         this.Name = "MatchEnum";
         this.Version = "0.0.4";
         Console.log(`🟧 ${this.Name} v${this.Version}`);
-        this.request = $request;
+        this.request = request;
         this.json = {};
         this.proto = proto;
         switch (version) {
