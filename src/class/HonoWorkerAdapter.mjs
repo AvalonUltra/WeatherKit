@@ -178,6 +178,20 @@ export default class HonoWorkerAdapter {
     }
 
     /**
+     * 用快照构造原样返回的响应。util 的 fetch 同时给出 UTF-8 解码的 body 字符串与原始 bodyBytes，
+     * 而 writeResponse 优先取 body；二进制响应必须改发原始字节，否则 FlatBuffer 会被替换字符破坏。
+     * Build the unchanged response from a snapshot. util's fetch returns both a UTF-8-decoded body string and the raw bodyBytes,
+     * and writeResponse prefers body; binary responses must carry the raw bytes or the FlatBuffer is corrupted by replacement characters.
+     * @param {WorkerResponse} original 快照 / Snapshot.
+     * @returns {WorkerResponse} 原样响应 / Unchanged response.
+     */
+    static passthroughResponse(original = {}) {
+        const status = original.status ?? original.statusCode;
+        const body = [204, 304].includes(status) ? null : (original.bodyBytes ?? original.body ?? null);
+        return { ...original, body, bodyBytes: undefined, headers: { ...(original.headers ?? {}), "X-iRingo-Backend": "passthrough" } };
+    }
+
+    /**
      * 从 WorkerRequest 提取参数。
      * Extract arguments from WorkerRequest.
      * @param {WorkerRequest} $request 标准化请求对象 / Normalized request object.

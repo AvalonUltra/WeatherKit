@@ -9,16 +9,21 @@
 // 通用模块不预设后端：未配置时转发脚本直接放行，天气照常取自 Apple。
 // The generic module presets no backend: unconfigured, the forwarding script lets requests reach Apple.
 export const DEFAULT_ENDPOINT = "";
-export const SCRIPT_URL = "https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.9/rewrite.nextin.js";
+export const SCRIPT_URL = "https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.10/rewrite.nextin.js";
 
 const HOST = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]{1,5})?$/i;
 
+/** 是否为可用的后端主机名（可带端口）。 Whether a value is a usable backend host name (optionally with a port). */
+export const isEndpoint = value => typeof value === "string" && HOST.test(value);
+
 export default function nextinBackendModule(endpoint = DEFAULT_ENDPOINT) {
-    const host = HOST.test(endpoint ?? "") ? endpoint.toLowerCase() : DEFAULT_ENDPOINT;
+    const host = isEndpoint(endpoint) ? endpoint.toLowerCase() : DEFAULT_ENDPOINT;
     const script = (name, pattern, timeout) => `${name} = type=http-request, pattern=${pattern}, timeout=${timeout}, script-path=${SCRIPT_URL}, argument=endpoint={{{endpoint}}}`;
     return [
-        "#!name = iRingo WeatherKit · Nextin 后端版",
-        "#!desc = 把系统天气的 WeatherKit 请求交给 iRingo 后端处理，获得上游完整功能：空气质量、下一小时降水、天气数据与预警。后端处理出错时原样返回 Apple 的数据。导入后请重连 Nextin，转发脚本在重连后才会下载；用 Safari 打开 https://weatherkit.apple.com/iringo/backend/status 可查看后端地址。",
+        host ? "#!name = iRingo WeatherKit · Nextin 后端版" : "#!name = iRingo WeatherKit · Nextin 后端版（未配置，不生效）",
+        host
+            ? "#!desc = 把系统天气的 WeatherKit 请求交给你自建的 iRingo 后端处理，获得上游完整功能：空气质量、下一小时降水与预警。后端处理出错时返回 Apple 原始数据；后端连不上或超出额度时，该地点的天气会失败，停用本模块即可恢复。导入前请删除旧的 iRingo 天气分组（Nextin WK3、实时空气质量），导入后重连 Nextin。状态页：https://weatherkit.apple.com/iringo/backend/status"
+            : "#!desc = 未配置后端，本模块不转发任何请求。请部署自建后端，再从它的 /iringo/nextin.srmodule 导入模块，并删除本分组。",
         "#!homepage = https://github.com/AvalonUltra/WeatherKit",
         `#!arguments = endpoint:${host}`,
         "#!arguments-desc = endpoint: 自建后端的域名，如 weatherkit.<子域>.workers.dev；留空则不转发",
@@ -35,10 +40,10 @@ export default function nextinBackendModule(endpoint = DEFAULT_ENDPOINT) {
         "AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP",
         "",
         "[Script]",
-        "# 转发与上游 Rewrite 模块相同的接口；脚本只改写目标地址，立即结束，不占用 Nextin 的脚本引擎。",
-        script("Availability", String.raw`^https://weatherkit\.apple\.com/api/v1/availability/`, 5),
-        script("Weather", String.raw`^https://weatherkit\.apple\.com/api/v[23]/weather/`, 5),
-        script("WeatherAlerts", String.raw`^https://weatherkit\.apple\.com/api/v1/weatherAlerts\?(?:[^#]*&)?ids=(?:[^&#]*-[0-9]{9}|-?[0-9]+(?:\.[0-9]+)?(?:\x2C|%2[Cc])-?[0-9]+(?:\.[0-9]+)?)(?:&|$)`, 5),
+        "# 转发与上游 Rewrite 模块相同的接口（weatherAlerts 另接受 ids 在首位或逗号编码为 %2C）；脚本名带 Backend 前缀，避免与旧整包模块同名。",
+        script("BackendAvailability", String.raw`^https://weatherkit\.apple\.com/api/v1/availability/`, 5),
+        script("BackendWeather", String.raw`^https://weatherkit\.apple\.com/api/v[23]/weather/`, 5),
+        script("BackendWeatherAlerts", String.raw`^https://weatherkit\.apple\.com/api/v1/weatherAlerts\?(?:[^#]*&)?ids=(?:[^&#]*-[0-9]{9}|-?[0-9]+(?:\.[0-9]+)?(?:\x2C|%2[Cc])-?[0-9]+(?:\.[0-9]+)?)(?:&|$)`, 5),
         script("BackendStatus", String.raw`^https://weatherkit\.apple\.com/iringo/backend/status$`, 5),
         "",
     ].join("\n");

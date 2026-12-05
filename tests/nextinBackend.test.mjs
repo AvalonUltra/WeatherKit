@@ -68,17 +68,19 @@ const direct = [
     "https://weatherkit.apple.com/iringo/air-quality/status",
 ];
 
-test("the backend module forwards exactly the upstream Rewrite endpoints with one compact script", async () => {
+test("the backend module forwards the upstream Rewrite endpoints with one compact script", async () => {
     const [module, upstream] = await Promise.all([read(modulePath), read("modules/iRingo.WeatherKit.Rewrite.srmodule")]);
     assert.equal(module, nextinBackendModule(), "the module file is the generator output for the default backend");
     assert.match(module, /^hostname = weatherkit\.apple\.com$/m);
     assert.match(module, /^#!arguments = endpoint:$/m, "the generic module presets no backend");
     const entries = scripts(module);
-    assert.deepEqual(entries.map(entry => entry.name), ["Availability", "Weather", "WeatherAlerts", "BackendStatus"]);
+    // Backend 前缀避免与旧整包模块（Availability、Weather、WeatherAlerts）同名：同 pattern 时 Nextin 只执行较早安装的那个。
+    // The Backend prefix avoids the old full module's names: with equal patterns Nextin only runs the earlier-installed one.
+    assert.deepEqual(entries.map(entry => entry.name), ["BackendAvailability", "BackendWeather", "BackendWeatherAlerts", "BackendStatus"]);
     for (const entry of entries) {
         assert.equal(entry.type, "http-request", entry.name);
         assert.equal(entry.argument, "endpoint={{{endpoint}}}", entry.name);
-        assert.match(entry["script-path"], /^https:\/\/github\.com\/AvalonUltra\/WeatherKit\/releases\/download\/v4\.0\.0-beta4-nextin\.9\/rewrite\.nextin\.js$/, entry.name);
+        assert.match(entry["script-path"], /^https:\/\/github\.com\/AvalonUltra\/WeatherKit\/releases\/download\/v4\.0\.0-beta4-nextin\.10\/rewrite\.nextin\.js$/, entry.name);
         assert.equal(entry["requires-body"], undefined, `${entry.name} must not buffer bodies`);
         assert.equal(entry.timeout, "5", `${entry.name} finishes at once`);
     }
@@ -91,6 +93,15 @@ test("the backend module forwards exactly the upstream Rewrite endpoints with on
     }
     for (const url of direct) assert.ok(!entries.some(entry => new RegExp(entry.pattern).test(url)), `Nextin leaves ${url} on Apple`);
     assert.ok(new RegExp(entries.at(-1).pattern).test("https://weatherkit.apple.com/iringo/backend/status"));
+    // weatherAlerts 有意比上游宽：ids 可在首位，逗号可编码为 %2C（与旧整包模块一致）。
+    // weatherAlerts is deliberately broader than upstream: ids may come first and the comma may be encoded as %2C (as in the old full module).
+    for (const url of ["https://weatherkit.apple.com/api/v1/weatherAlerts?ids=32.115,118.814&lang=zh-CN", "https://weatherkit.apple.com/api/v1/weatherAlerts?lang=zh-CN&ids=32.115%2C118.814"]) {
+        assert.ok(!upstreamPatterns.some(pattern => pattern.test(url)), `upstream skips ${url}`);
+        assert.ok(matches(url), `Nextin forwards ${url}`);
+    }
+    assert.match(module, /^#!name = iRingo WeatherKit · Nextin 后端版（未配置，不生效）$/m, "the generic module says it does nothing");
+    assert.match(nextinBackendModule("weatherkit.someone.workers.dev"), /^#!name = iRingo WeatherKit · Nextin 后端版$/m);
+    assert.match(nextinBackendModule("weatherkit.someone.workers.dev"), /导入前请删除旧的 iRingo 天气分组/);
     assert.ok((await read(scriptPath)).length < 8192, "keep the forwarding script small for the Nextin extension");
 });
 
@@ -158,4 +169,8 @@ test("a self-hosted Worker serves a Nextin module that points at itself", async 
     assert.equal(text, nextinBackendModule("weatherkit.someone.workers.dev"));
     assert.match(text, /^#!arguments = endpoint:weatherkit\.someone\.workers\.dev$/m);
     assert.equal(nextinBackendModule("bad host/path"), nextinBackendModule());
+    const invalid = await app.request("https://bad_host.example/iringo/nextin.srmodule");
+    assert.equal(invalid.status, 400);
+    // 模块地址只在 Workers 部署上提供；Pages 部署按上游设定只把天气 API 交给函数（见 tests/severeWeatherPage.test.mjs）。
+    // The module route exists on Workers deployments only; Pages keeps upstream's API-only Functions routes (see tests/severeWeatherPage.test.mjs).
 });

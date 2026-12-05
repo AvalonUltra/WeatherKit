@@ -1,7 +1,7 @@
 import { fetch } from "@nsnanocat/util";
 import { Hono } from "hono/tiny";
 import HonoWorkerAdapter from "./class/HonoWorkerAdapter.mjs";
-import nextinBackendModule from "./function/nextinBackendModule.mjs";
+import nextinBackendModule, { isEndpoint } from "./function/nextinBackendModule.mjs";
 import { Request } from "./process/Request.mjs";
 import { Response } from "./process/Response.mjs";
 /***************** Processing *****************/
@@ -9,7 +9,11 @@ import { Response } from "./process/Response.mjs";
 export default new Hono()
     .get("/", c => c.text("OK"))
     // 自建后端为 Nextin 生成指向自身的模块。 A self-hosted backend serves a Nextin module that points at itself.
-    .get("/iringo/nextin.srmodule", c => c.text(nextinBackendModule(new URL(c.req.url).host), 200, { "Cache-Control": "no-store" }))
+    .get("/iringo/nextin.srmodule", c => {
+        const host = new URL(c.req.url).host;
+        if (!isEndpoint(host)) return c.text("Invalid backend host", 400);
+        return c.text(nextinBackendModule(host), 200, { "Cache-Control": "no-store" });
+    })
     .all("/:rest{.*}", async c => {
         let $request = await HonoWorkerAdapter.buildRequest(c.req);
         $request = HonoWorkerAdapter.buildArgument($request);
@@ -17,7 +21,14 @@ export default new Hono()
         ({ $request, $response } = await Request($request));
         switch (typeof $response) {
             case "undefined": {
-                $response = await fetch($request);
+                try {
+                    $response = await fetch($request);
+                } catch (error) {
+                    // util 的 fetch 以字符串 reject 网络错误，Hono 不会把非 Error 交给 onError，所以在这里回 502。
+                    // util's fetch rejects network errors with a string, which Hono never hands to onError, so answer 502 here.
+                    console.error(error);
+                    return c.body(`WeatherKit unreachable: ${error?.message ?? error}`, 502, { "X-iRingo-Backend": "unreachable" });
+                }
                 // 处理出错时原样返回 Apple 的响应：Nextin 后端版的请求脚本拿不到回包，回退只能在这里做。
                 // On a processing error return Apple's response unchanged: the Nextin request script never sees the reply, so the fallback lives here.
                 const original = HonoWorkerAdapter.snapshotResponse($response);
@@ -26,7 +37,7 @@ export default new Hono()
                     $response.headers = { ...($response.headers ?? {}), "X-iRingo-Backend": "processed" };
                 } catch (error) {
                     console.error(error);
-                    $response = { ...original, headers: { ...original.headers, "X-iRingo-Backend": "passthrough" } };
+                    $response = HonoWorkerAdapter.passthroughResponse(original);
                 }
                 break;
             }

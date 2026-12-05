@@ -3,12 +3,12 @@
  * 在 Nextin 上实测：网络扩展只有约 45 MiB，跑不动完整处理脚本；header 型 URL Rewrite 只编译不执行；
  * 脚本引擎逐个执行脚本，用 $httpClient 等待后端会卡住所有 MITM 请求，而且 $httpClient 直连出站，被墙的 workers.dev 连不上。
  * 所以这里只用 $done({ url, headers }) 把请求透明转给 iRingo 后端（src/Hono.js），脚本立即结束，由 MITM 经代理去取；
- * 后端处理出错时会原样返回 Apple 的数据（响应头 X-iRingo-Backend: passthrough）。
+ * 后端处理出错时会原样返回 Apple 的数据（响应头 X-iRingo-Backend: passthrough）；后端连不上或超出额度时，设备上无法回退。
  * Verified on Nextin: the network extension has about 45 MiB, too little for the full handlers; `header` URL rewrites are compiled but never
  * applied; the script engine runs scripts one at a time, so waiting on $httpClient stalls every MITM request, and $httpClient goes out
  * directly, which cannot reach a blocked workers.dev. This script therefore only hands the request to the iRingo backend (src/Hono.js) with
  * $done({ url, headers }) and returns at once; the MITM fetches it through the proxy. On a processing error the backend returns Apple's
- * response unchanged (response header X-iRingo-Backend: passthrough).
+ * response unchanged (response header X-iRingo-Backend: passthrough); if the backend is unreachable or over quota, the device cannot fall back.
  * 写法刻意保守：整体包在立即执行函数里、直接调用 $done、不用 ??。
  * Deliberately conservative style: wrapped in an IIFE, calls $done directly and avoids nullish coalescing.
  */
@@ -58,7 +58,7 @@
                 headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
                 body: endpoint
                     ? "Nextin 后端版已加载。天气请求会转给：" + endpoint + "\n用浏览器打开 https://" + endpoint + "/ 显示 OK 即后端在线；后端处理过的天气响应带有 X-iRingo-Backend: processed。\n"
-                    : "Nextin 后端版已加载，但尚未配置后端，天气请求直接发往 Apple。\n请从自建后端的 /iringo/nextin.srmodule 导入模块。\n",
+                    : "Nextin 后端版已加载，但尚未配置后端，天气请求直接发往 Apple。\n请删除此分组，再从自建后端的 /iringo/nextin.srmodule 导入模块。\n",
             },
         });
         return;

@@ -67,8 +67,11 @@ test("repeated WK3 requests stay well inside a Worker CPU budget", async t => {
     });
 });
 
-test("a processing error returns Apple's response unchanged instead of a 500", async () => {
-    const broken = new Uint8Array(64);
+test("a processing error returns Apple's exact bytes instead of a 500", async () => {
+    // 64 个 0 字节让解码抛错；后面跟着 ≥0x80 的字节，若按 UTF-8 回写会变成 EF BF BD。
+    // 64 zero bytes make decoding throw; the bytes >= 0x80 that follow would turn into EF BF BD if written back as UTF-8.
+    const broken = new Uint8Array(128);
+    for (let i = 64; i < 128; i++) broken[i] = 0x80 + i - 64;
     const realFetch = globalThis.fetch;
     globalThis.fetch = async () => new Response(broken, { status: 200, headers: { "Content-Type": wk3Type, "Cache-Control": "max-age=60, public" } });
     const realError = console.error;
@@ -80,6 +83,24 @@ test("a processing error returns Apple's response unchanged instead of a 500", a
         assert.equal(response.headers.get("x-iringo-backend"), "passthrough");
         assert.equal(response.headers.get("cache-control"), "max-age=60, public");
         assert.deepEqual(new Uint8Array(await response.arrayBuffer()), broken);
+    } finally {
+        globalThis.fetch = realFetch;
+        console.error = realError;
+    }
+});
+
+test("an unreachable WeatherKit answers 502 instead of hanging or throwing", async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+        throw "getaddrinfo ENOTFOUND weatherkit.apple.com";
+    };
+    const realError = console.error;
+    console.error = () => {};
+    try {
+        const { default: app } = await import("../src/Hono.js");
+        const response = await app.request("https://weatherkit.example.workers.dev/api/v3/weather/zh-Hans-CN/31.23/121.47?country=CN&dataSets=airQuality", { headers: { Accept: "application/vnd.apple.flatbuffer" } });
+        assert.equal(response.status, 502);
+        assert.equal(response.headers.get("x-iringo-backend"), "unreachable");
     } finally {
         globalThis.fetch = realFetch;
         console.error = realError;
