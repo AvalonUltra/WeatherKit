@@ -40,6 +40,7 @@ test("the Worker entry serves WK3 weather without a global $request", async t =>
         const body = new Uint8Array(await response.arrayBuffer());
         assert.equal(response.status, 200, new TextDecoder().decode(body.subarray(0, 200)));
         assert.match(response.headers.get("content-type") ?? "", /application\/vnd\.apple\.flatbuffer/);
+        assert.equal(response.headers.get("x-iringo-backend"), "processed");
         assert.ok(body.length > 0);
         const apple = calls.find(call => call.url.startsWith("https://weatherkit.apple.com/"));
         assert.ok(apple, "the Worker fetches Apple");
@@ -64,6 +65,25 @@ test("repeated WK3 requests stay well inside a Worker CPU budget", async t => {
         }
         t.diagnostic(`CPU per warm WK3 request (ms): ${samples.map(value => value.toFixed(1)).join(", ")}`);
     });
+});
+
+test("a processing error returns Apple's response unchanged instead of a 500", async () => {
+    const broken = new Uint8Array(64);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(broken, { status: 200, headers: { "Content-Type": wk3Type, "Cache-Control": "max-age=60, public" } });
+    const realError = console.error;
+    console.error = () => {};
+    try {
+        const { default: app } = await import("../src/Hono.js");
+        const response = await app.request("https://weatherkit.example.workers.dev/api/v3/weather/zh-Hans-CN/31.23/121.47?country=CN&dataSets=airQuality,currentWeather", { headers: { Accept: "application/vnd.apple.flatbuffer", Authorization: "Bearer test" } });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("x-iringo-backend"), "passthrough");
+        assert.equal(response.headers.get("cache-control"), "max-age=60, public");
+        assert.deepEqual(new Uint8Array(await response.arrayBuffer()), broken);
+    } finally {
+        globalThis.fetch = realFetch;
+        console.error = realError;
+    }
 });
 
 test("the Worker entry still serves v1 availability", async () => {

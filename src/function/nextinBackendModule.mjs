@@ -16,7 +16,7 @@ export default function nextinBackendModule(endpoint = DEFAULT_ENDPOINT) {
     const script = (name, pattern, timeout) => `${name} = type=http-request, pattern=${pattern}, timeout=${timeout}, script-path=${SCRIPT_URL}, argument=endpoint={{{endpoint}}}`;
     return [
         "#!name = iRingo WeatherKit · Nextin 后端版",
-        "#!desc = 把系统天气的 WeatherKit 请求交给 iRingo 后端处理，获得上游完整功能：空气质量、下一小时降水、天气数据与预警。后端出错时自动改用 Apple 原始数据。导入后请重连 Nextin，转发脚本在重连后才会下载；用 Safari 打开 https://weatherkit.apple.com/iringo/backend/status 可查看后端是否在工作。",
+        "#!desc = 把系统天气的 WeatherKit 请求交给 iRingo 后端处理，获得上游完整功能：空气质量、下一小时降水、天气数据与预警。后端处理出错时原样返回 Apple 的数据。导入后请重连 Nextin，转发脚本在重连后才会下载；用 Safari 打开 https://weatherkit.apple.com/iringo/backend/status 可查看后端地址。",
         "#!homepage = https://github.com/AvalonUltra/WeatherKit",
         `#!arguments = endpoint:${host}`,
         "#!arguments-desc = endpoint: 后端地址（自建后端的 workers.dev 域名，或上游的 dev.weatherkit.pages.dev）",
@@ -33,10 +33,10 @@ export default function nextinBackendModule(endpoint = DEFAULT_ENDPOINT) {
         "AND,((DOMAIN,weatherkit.apple.com),(PROTOCOL,QUIC)),REJECT-DROP",
         "",
         "[Script]",
-        "# 转发与上游 Rewrite 模块相同的接口；后端失败时放行原请求到 Apple。",
-        script("Availability", String.raw`^https://weatherkit\.apple\.com/api/v1/availability/`, 30),
-        script("Weather", String.raw`^https://weatherkit\.apple\.com/api/v[23]/weather/`, 30),
-        script("WeatherAlerts", String.raw`^https://weatherkit\.apple\.com/api/v1/weatherAlerts\?(?:[^#]*&)?ids=(?:[^&#]*-[0-9]{9}|-?[0-9]+(?:\.[0-9]+)?(?:\x2C|%2[Cc])-?[0-9]+(?:\.[0-9]+)?)(?:&|$)`, 30),
+        "# 转发与上游 Rewrite 模块相同的接口；脚本只改写目标地址，立即结束，不占用 Nextin 的脚本引擎。",
+        script("Availability", String.raw`^https://weatherkit\.apple\.com/api/v1/availability/`, 5),
+        script("Weather", String.raw`^https://weatherkit\.apple\.com/api/v[23]/weather/`, 5),
+        script("WeatherAlerts", String.raw`^https://weatherkit\.apple\.com/api/v1/weatherAlerts\?(?:[^#]*&)?ids=(?:[^&#]*-[0-9]{9}|-?[0-9]+(?:\.[0-9]+)?(?:\x2C|%2[Cc])-?[0-9]+(?:\.[0-9]+)?)(?:&|$)`, 5),
         script("BackendStatus", String.raw`^https://weatherkit\.apple\.com/iringo/backend/status$`, 5),
         "",
     ].join("\n");

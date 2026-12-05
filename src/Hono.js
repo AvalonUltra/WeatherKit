@@ -16,10 +16,20 @@ export default new Hono()
         let $response;
         ({ $request, $response } = await Request($request));
         switch (typeof $response) {
-            case "undefined":
+            case "undefined": {
                 $response = await fetch($request);
-                $response = await Response($request, $response);
+                // 处理出错时原样返回 Apple 的响应：Nextin 后端版的请求脚本拿不到回包，回退只能在这里做。
+                // On a processing error return Apple's response unchanged: the Nextin request script never sees the reply, so the fallback lives here.
+                const original = HonoWorkerAdapter.snapshotResponse($response);
+                try {
+                    $response = await Response($request, $response);
+                    $response.headers = { ...($response.headers ?? {}), "X-iRingo-Backend": "processed" };
+                } catch (error) {
+                    console.error(error);
+                    $response = { ...original, headers: { ...original.headers, "X-iRingo-Backend": "passthrough" } };
+                }
                 break;
+            }
             case "object":
                 break;
             default:

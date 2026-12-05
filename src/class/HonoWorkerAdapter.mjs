@@ -167,6 +167,17 @@ export default class HonoWorkerAdapter {
     }
 
     /**
+     * 复制响应，供处理失败时原样返回；处理流程会就地修改 body、bodyBytes 与 headers。
+     * Copy a response so it can be returned unchanged when processing fails; processing mutates body, bodyBytes and headers in place.
+     * @param {WorkerResponse} $response 原始响应 / Original response.
+     * @returns {WorkerResponse} 独立副本 / Independent copy.
+     */
+    static snapshotResponse($response = {}) {
+        const copy = value => (value instanceof ArrayBuffer ? value.slice(0) : ArrayBuffer.isView(value) ? new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength)) : value);
+        return { ...$response, headers: { ...($response.headers ?? {}) }, body: copy($response.body), bodyBytes: copy($response.bodyBytes) };
+    }
+
+    /**
      * 从 WorkerRequest 提取参数。
      * Extract arguments from WorkerRequest.
      * @param {WorkerRequest} $request 标准化请求对象 / Normalized request object.
