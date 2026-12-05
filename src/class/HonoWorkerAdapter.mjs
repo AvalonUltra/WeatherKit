@@ -104,7 +104,7 @@ export default class HonoWorkerAdapter {
      */
     static async buildRequest(req) {
         const url = HonoWorkerAdapter.routeRewrite(new URL(req.url), req.param("rest"));
-        console.log(url.toString());
+        // 不记录完整 URL：路径里含经纬度。 Do not log the full URL: the path carries coordinates.
         const method = req.method;
         let bodyBytes;
         switch (method) {

@@ -107,6 +107,25 @@ test("an unreachable WeatherKit answers 502 instead of hanging or throwing", asy
     }
 });
 
+test("the Worker refuses to proxy anything but WeatherKit", async () => {
+    let called = false;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+        called = true;
+        return new Response("secret", { status: 200 });
+    };
+    try {
+        const { default: app } = await import("../src/Hono.js");
+        for (const url of ["https://my-weather.someone.workers.dev/example.org/secret/path?q=1", "https://my-weather.someone.workers.dev/api.example.com/v1/data"]) {
+            const response = await app.request(url, { headers: { Authorization: "Bearer test" } });
+            assert.equal(response.status, 404, url);
+        }
+        assert.equal(called, false, "no upstream request leaves the Worker");
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
 test("the Worker entry still serves v1 availability", async () => {
     await withStubbedFetch(async () => {
         const { default: app } = await import("../src/Hono.js");

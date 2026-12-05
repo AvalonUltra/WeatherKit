@@ -155,6 +155,16 @@ test("self-hosted backends use the prefixed route and invalid endpoints forward 
     }
 });
 
+test("the Worker deployment keeps no request logs or traces", async () => {
+    // 请求路径里含经纬度，日志与追踪必须显式关闭（省略时 Cloudflare 可能对新 Worker 默认开启）。
+    // Request paths carry coordinates, so logs and traces are switched off explicitly (Cloudflare may enable them for new Workers when omitted).
+    const config = JSON.parse(await read("wrangler.workers.jsonc"));
+    assert.equal(config.observability.enabled, false);
+    assert.equal(config.observability.logs.enabled, false);
+    assert.equal(config.observability.traces.enabled, false);
+    assert.doesNotMatch(await read("src/class/HonoWorkerAdapter.mjs"), /console\.log\(url/);
+});
+
 test("non-WeatherKit requests pass through unchanged", async () => {
     for (const url of ["https://example.com/api/v3/weather/x", "https://weatherkit.apple.com.evil.example/api/v3/weather/x"]) {
         assert.equal(JSON.stringify(await run(url)), "{}");

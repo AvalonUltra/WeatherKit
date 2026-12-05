@@ -1,8 +1,8 @@
 #!name = iRingo WeatherKit · Nextin 后端版（未配置，不生效）
-#!desc = 未配置后端，本模块不转发任何请求。请部署自建后端，再从它的 /iringo/nextin.srmodule 导入模块，并删除本分组。
+#!desc = 未配置后端：不转发天气请求（仍会拦截 Edge Tether、天气的 QUIC 与统计上报）。请部署自建后端，再从它的 /iringo/nextin.srmodule 导入模块，并删除本分组。
 #!homepage = https://github.com/AvalonUltra/WeatherKit
 #!arguments = endpoint:
-#!arguments-desc = endpoint: 自建后端的域名，如 weatherkit.<子域>.workers.dev；留空则不转发
+#!arguments-desc = endpoint: 自建后端的域名（Nextin 没有修改参数的界面，请从自建后端的 /iringo/nextin.srmodule 导入，由它填好）
 
 [MITM]
 hostname = weatherkit.apple.com

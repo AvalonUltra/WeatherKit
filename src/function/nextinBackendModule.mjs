@@ -23,10 +23,10 @@ export default function nextinBackendModule(endpoint = DEFAULT_ENDPOINT) {
         host ? "#!name = iRingo WeatherKit · Nextin 后端版" : "#!name = iRingo WeatherKit · Nextin 后端版（未配置，不生效）",
         host
             ? "#!desc = 把系统天气的 WeatherKit 请求交给你自建的 iRingo 后端处理，获得上游完整功能：空气质量、下一小时降水与预警。后端处理出错时返回 Apple 原始数据；后端连不上或超出额度时，该地点的天气会失败，停用本模块即可恢复。导入前请删除旧的 iRingo 天气分组（Nextin WK3、实时空气质量），导入后重连 Nextin。状态页：https://weatherkit.apple.com/iringo/backend/status"
-            : "#!desc = 未配置后端，本模块不转发任何请求。请部署自建后端，再从它的 /iringo/nextin.srmodule 导入模块，并删除本分组。",
+            : "#!desc = 未配置后端：不转发天气请求（仍会拦截 Edge Tether、天气的 QUIC 与统计上报）。请部署自建后端，再从它的 /iringo/nextin.srmodule 导入模块，并删除本分组。",
         "#!homepage = https://github.com/AvalonUltra/WeatherKit",
         `#!arguments = endpoint:${host}`,
-        "#!arguments-desc = endpoint: 自建后端的域名，如 weatherkit.<子域>.workers.dev；留空则不转发",
+        "#!arguments-desc = endpoint: 自建后端的域名（Nextin 没有修改参数的界面，请从自建后端的 /iringo/nextin.srmodule 导入，由它填好）",
         "",
         "[MITM]",
         "hostname = weatherkit.apple.com",

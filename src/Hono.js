@@ -16,6 +16,9 @@ export default new Hono()
     })
     .all("/:rest{.*}", async c => {
         let $request = await HonoWorkerAdapter.buildRequest(c.req);
+        // 只转发到 WeatherKit：其他主机名的部署会把路径第一段当作目标主机，不加限制就成了开放代理。
+        // Only forward to WeatherKit: deployments under other host names treat the first path segment as the target, which would make an open proxy.
+        if (new URL($request.url).hostname !== "weatherkit.apple.com") return c.text("Not Found", 404);
         $request = HonoWorkerAdapter.buildArgument($request);
         let $response;
         ({ $request, $response } = await Request($request));
