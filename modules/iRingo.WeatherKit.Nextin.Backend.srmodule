@@ -1,8 +1,8 @@
 #!name = iRingo WeatherKit · Nextin 后端版
 #!desc = 把系统天气的 WeatherKit 请求交给 iRingo 后端处理，获得上游完整功能：空气质量、下一小时降水、天气数据与预警。后端处理出错时原样返回 Apple 的数据。导入后请重连 Nextin，转发脚本在重连后才会下载；用 Safari 打开 https://weatherkit.apple.com/iringo/backend/status 可查看后端地址。
 #!homepage = https://github.com/AvalonUltra/WeatherKit
-#!arguments = endpoint:dev.weatherkit.pages.dev
-#!arguments-desc = endpoint: 后端地址（自建后端的 workers.dev 域名，或上游的 dev.weatherkit.pages.dev）
+#!arguments = endpoint:
+#!arguments-desc = endpoint: 自建后端的域名，如 weatherkit.<子域>.workers.dev；留空则不转发
 
 [MITM]
 hostname = weatherkit.apple.com

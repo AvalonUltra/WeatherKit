@@ -72,7 +72,7 @@ test("the backend module forwards exactly the upstream Rewrite endpoints with on
     const [module, upstream] = await Promise.all([read(modulePath), read("modules/iRingo.WeatherKit.Rewrite.srmodule")]);
     assert.equal(module, nextinBackendModule(), "the module file is the generator output for the default backend");
     assert.match(module, /^hostname = weatherkit\.apple\.com$/m);
-    assert.match(module, /^#!arguments = endpoint:dev\.weatherkit\.pages\.dev$/m);
+    assert.match(module, /^#!arguments = endpoint:$/m, "the generic module presets no backend");
     const entries = scripts(module);
     assert.deepEqual(entries.map(entry => entry.name), ["Availability", "Weather", "WeatherAlerts", "BackendStatus"]);
     for (const entry of entries) {
@@ -114,6 +114,12 @@ test("forwarded requests reach the backend unchanged and map back to the same Ap
     }
 });
 
+test("without a configured backend the status page says so and Weather stays on Apple", async () => {
+    const status = await run("https://weatherkit.apple.com/iringo/backend/status", { argument: "endpoint=" });
+    assert.match(status.response.body, /尚未配置后端/);
+    assert.equal(JSON.stringify(await run(forwarded[2], { argument: "endpoint=" })), "{}");
+});
+
 test("the status page names the backend without touching the network", async () => {
     const result = await run("https://weatherkit.apple.com/iringo/backend/status", { argument: "endpoint=weatherkit.someone.workers.dev" });
     assert.equal(result.response.status, 200);
@@ -121,7 +127,7 @@ test("the status page names the backend without touching the network", async () 
     assert.equal(result.url, undefined);
 });
 
-test("self-hosted backends use the prefixed route and invalid endpoints fall back to the default", async () => {
+test("self-hosted backends use the prefixed route and invalid endpoints forward nothing", async () => {
     const url = forwarded[2];
     const custom = await run(url, { argument: "endpoint=my-weather.workers.dev" });
     const target = new URL(custom.url);
@@ -132,8 +138,9 @@ test("self-hosted backends use the prefixed route and invalid endpoints fall bac
     const own = await run(url, { argument: "endpoint=weatherkit.someone.workers.dev" });
     assert.equal(new URL(own.url).pathname, new URL(url).pathname, "weatherkit.* workers take the original path");
     assert.equal(new URL((await run(url, { argument: 'endpoint="weatherkit.pages.dev"' })).url).host, "weatherkit.pages.dev");
-    for (const argument of ["", "endpoint=", "endpoint={{{endpoint}}}", "endpoint=evil.example/path", "endpoint=http://evil.example", "endpoint=%E0%A4%A"]) {
-        assert.equal(new URL((await run(url, { argument })).url).host, "dev.weatherkit.pages.dev", argument);
+    // 未配置或非法的后端一律不转发，天气照常取自 Apple。 Unconfigured or invalid backends forward nothing, so Weather keeps reaching Apple.
+    for (const argument of ["", "endpoint=", "endpoint={{{endpoint}}}", "endpoint=evil.example/path", "endpoint=http://evil.example", "endpoint=%E0%A4%A", "endpoint=a%0D%0Ab.example"]) {
+        assert.equal(JSON.stringify(await run(url, { argument })), "{}", argument);
     }
 });
 

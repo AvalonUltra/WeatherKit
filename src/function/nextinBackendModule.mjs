@@ -6,20 +6,22 @@
  * because Nextin has no UI for module arguments; importing it points Nextin at that backend without publishing the host.
  * modules/iRingo.WeatherKit.Nextin.Backend.srmodule is the same text built for the default backend (enforced by tests).
  */
-export const DEFAULT_ENDPOINT = "dev.weatherkit.pages.dev";
+// 通用模块不预设后端：未配置时转发脚本直接放行，天气照常取自 Apple。
+// The generic module presets no backend: unconfigured, the forwarding script lets requests reach Apple.
+export const DEFAULT_ENDPOINT = "";
 export const SCRIPT_URL = "https://github.com/AvalonUltra/WeatherKit/releases/download/v4.0.0-beta4-nextin.9/rewrite.nextin.js";
 
 const HOST = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]{1,5})?$/i;
 
 export default function nextinBackendModule(endpoint = DEFAULT_ENDPOINT) {
-    const host = HOST.test(endpoint) ? endpoint.toLowerCase() : DEFAULT_ENDPOINT;
+    const host = HOST.test(endpoint ?? "") ? endpoint.toLowerCase() : DEFAULT_ENDPOINT;
     const script = (name, pattern, timeout) => `${name} = type=http-request, pattern=${pattern}, timeout=${timeout}, script-path=${SCRIPT_URL}, argument=endpoint={{{endpoint}}}`;
     return [
         "#!name = iRingo WeatherKit · Nextin 后端版",
         "#!desc = 把系统天气的 WeatherKit 请求交给 iRingo 后端处理，获得上游完整功能：空气质量、下一小时降水、天气数据与预警。后端处理出错时原样返回 Apple 的数据。导入后请重连 Nextin，转发脚本在重连后才会下载；用 Safari 打开 https://weatherkit.apple.com/iringo/backend/status 可查看后端地址。",
         "#!homepage = https://github.com/AvalonUltra/WeatherKit",
         `#!arguments = endpoint:${host}`,
-        "#!arguments-desc = endpoint: 后端地址（自建后端的 workers.dev 域名，或上游的 dev.weatherkit.pages.dev）",
+        "#!arguments-desc = endpoint: 自建后端的域名，如 weatherkit.<子域>.workers.dev；留空则不转发",
         "",
         "[MITM]",
         "hostname = weatherkit.apple.com",

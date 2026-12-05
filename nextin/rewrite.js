@@ -13,7 +13,9 @@
  * Deliberately conservative style: wrapped in an IIFE, calls $done directly and avoids nullish coalescing.
  */
 (() => {
-    const DEFAULT_ENDPOINT = "dev.weatherkit.pages.dev";
+    // 未配置后端时不转发：Nextin 无法在设备上回退，转给不可用的后端会让天气直接失败。
+    // Without a configured backend nothing is forwarded: Nextin cannot fall back on the device, so an unusable backend would break Weather.
+    const DEFAULT_ENDPOINT = "";
     const STATUS_PATH = "/iringo/backend/status";
 
     // 只接受主机名（可带端口），避免模块参数把请求带到任意路径。
@@ -54,9 +56,15 @@
             response: {
                 status: 200,
                 headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-                body: "Nextin 后端版已加载。天气请求会转给：" + endpoint + "\n用浏览器打开 https://" + endpoint + "/ 显示 OK 即后端在线；后端处理过的天气响应带有 X-iRingo-Backend: processed。\n",
+                body: endpoint
+                    ? "Nextin 后端版已加载。天气请求会转给：" + endpoint + "\n用浏览器打开 https://" + endpoint + "/ 显示 OK 即后端在线；后端处理过的天气响应带有 X-iRingo-Backend: processed。\n"
+                    : "Nextin 后端版已加载，但尚未配置后端，天气请求直接发往 Apple。\n请从自建后端的 /iringo/nextin.srmodule 导入模块。\n",
             },
         });
+        return;
+    }
+    if (!endpoint) {
+        $done({});
         return;
     }
     const url = backendURL($request.url, endpoint);
